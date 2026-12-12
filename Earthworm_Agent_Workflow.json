@@ -1,5 +1,7 @@
 {
+  "id": "l5QuZwKd0MeV60Ao",
   "name": "My workflow",
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -11,12 +13,12 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -480,
-        16
+        0,
+        160
       ],
-      "id": "a1dcf666-fc30-434e-80e3-bd0a5ffe80a5",
+      "id": "4363f57e-c1c2-4099-a152-1991946aa561",
       "name": "Webhook",
-      "webhookId": "1fe8c451-3451-45cb-9e1e-6c612fcc8b1b"
+      "webhookId": "beafd187-e3e2-4623-beb7-7f326b2a989f"
     },
     {
       "parameters": {
@@ -83,10 +85,10 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.4,
       "position": [
-        -192,
-        32
+        288,
+        176
       ],
-      "id": "684c2d42-3137-4eed-b8fc-4d2862a9b920",
+      "id": "bd610477-889d-4490-8cfc-efc58f5dfad6",
       "name": "Switch"
     },
     {
@@ -100,28 +102,28 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        224,
-        400
+        704,
+        544
       ],
-      "id": "c6fd1c2e-4333-4c02-b735-50b031c54dcb",
+      "id": "9a2aba9f-19cf-4845-963e-b39cd15d938e",
       "name": "AI Agent"
     },
     {
       "parameters": {
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-20b",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "typeVersion": 1,
       "position": [
-        224,
-        544
+        704,
+        688
       ],
-      "id": "39974b42-d070-4f5f-9bc4-75054d0d0563",
+      "id": "52dbdbad-e86e-45f0-b366-ff7018078427",
       "name": "Groq Chat Model",
       "credentials": {
         "groqApi": {
-          "id": "Pp4yYS2q9jlo3caR",
+          "id": "2gbUU9L2q6qEq9Yq",
           "name": "Groq account"
         }
       }
@@ -135,10 +137,10 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        320,
-        544
+        800,
+        688
       ],
-      "id": "05ab8239-da4d-4a38-b01a-27aa37aa6c60",
+      "id": "aa9cb38b-2cdd-4b31-b8c3-9d0fc67fdada",
       "name": "Simple Memory"
     },
     {
@@ -150,10 +152,10 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        496,
-        400
+        976,
+        544
       ],
-      "id": "439e9caa-8c1a-480b-a772-8c6e2be787f6",
+      "id": "67ebea7c-64d3-412d-8bc6-a3237743257e",
       "name": "Respond to Webhook"
     },
     {
@@ -170,14 +172,14 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        256,
-        208
+        736,
+        352
       ],
-      "id": "408a41b0-41b1-4151-a53e-4261f3e4ba7e",
+      "id": "f34c4b01-98f6-4098-a2bd-50cac040d63f",
       "name": "HTTP Request",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "PvApJxsvjh3dGujg",
+          "id": "B5JJzNNRJaRh4Gmu",
           "name": "Header Auth account"
         }
       }
@@ -191,10 +193,10 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        432,
-        208
+        912,
+        352
       ],
-      "id": "0997d303-ca10-41be-aa0e-9e742617e71f",
+      "id": "ca13199c-f153-43be-9bf4-0cb29564c153",
       "name": "Respond to Webhook1"
     },
     {
@@ -223,15 +225,15 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        16,
-        -64
+        496,
+        80
       ],
-      "id": "3d1a6457-f4d4-48a6-bb6a-8358af7a8a2e",
+      "id": "b3bf8243-07fb-4a3f-a043-eac5b8a9b2db",
       "name": "HTTP Request1",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "IRM6ovnWd9ry0CW0",
-          "name": "Header Auth account 2"
+          "id": "B5JJzNNRJaRh4Gmu",
+          "name": "Header Auth account"
         }
       }
     },
@@ -246,27 +248,28 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        288,
-        -144
+        768,
+        0
       ],
-      "id": "b2b73c54-4840-4ef6-b861-4e0d6c70789e",
+      "id": "91bd6863-d058-4bfb-a234-b208cc5031f0",
       "name": "AI Agent1"
     },
     {
       "parameters": {
+        "model": "openai/gpt-oss-20b",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "typeVersion": 1,
       "position": [
-        288,
-        32
+        768,
+        176
       ],
-      "id": "2f7cefe4-0de8-4c42-8e1f-2a7068bead9e",
+      "id": "ab9a13cd-ca4e-4045-b2d7-68e58d109fcb",
       "name": "Groq Chat Model1",
       "credentials": {
         "groqApi": {
-          "id": "Pp4yYS2q9jlo3caR",
+          "id": "2gbUU9L2q6qEq9Yq",
           "name": "Groq account"
         }
       }
@@ -280,10 +283,10 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        384,
-        32
+        864,
+        176
       ],
-      "id": "159d8214-3163-4142-a8a8-a23dc7b4ecd7",
+      "id": "f07769bc-4d5d-484d-bbfa-33383d75cfb1",
       "name": "Simple Memory1"
     },
     {
@@ -295,13 +298,21 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        640,
-        -144
+        1120,
+        0
       ],
-      "id": "d8ce10ad-c527-4b9d-ac56-93b0f73b777f",
+      "id": "3e504dad-23be-46b4-a165-d8340fa583ed",
       "name": "Respond to Webhook2"
     },
     {
+      "id": "435f63b6-6cc1-403e-a386-0e98c72a84de",
+      "name": "Image after transcription",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        -64
+      ],
       "parameters": {
         "rules": {
           "values": [
@@ -336,33 +347,9 @@
         "options": {
           "fallbackOutput": "extra"
         }
-      },
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.4,
-      "position": [
-        144,
-        -64
-      ],
-      "id": "435f63b6-6cc1-403e-a386-0e98c72a84de",
-      "name": "Image after transcription"
+      }
     }
   ],
-  "pinData": {
-    "Respond to Webhook2": [
-      {
-        "json": {
-          "name": "First item",
-          "code": 1
-        }
-      },
-      {
-        "json": {
-          "name": "Second item",
-          "code": 2
-        }
-      }
-    ]
-  },
   "connections": {
     "Webhook": {
       "main": [
@@ -444,17 +431,6 @@
         ]
       ]
     },
-    "HTTP Request1": {
-      "main": [
-        [
-          {
-            "node": "Image after transcription",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Groq Chat Model1": {
       "ai_languageModel": [
         [
@@ -488,6 +464,17 @@
         ]
       ]
     },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Image after transcription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Image after transcription": {
       "main": [
         [
@@ -507,17 +494,11 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
-    "availableInMCP": false
-  },
-  "versionId": "bd2449e7-dee0-46cc-a446-5d82837d8a4d",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "e4f2b15f78d4788a51706e57623d7bda7ec5f518dc90b1b5f0e13d5f48a01a4a"
-  },
-  "id": "fqc9epHbGjp5oYN2",
-  "tags": []
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
 }
