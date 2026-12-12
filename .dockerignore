@@ -1,0 +1,5 @@
+**
+!Dockerfile
+!Earthworm_Agent_Workflow.json
+!deploy/
+!deploy/n8n.mjs

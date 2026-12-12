@@ -16,17 +16,6 @@ class FieldProfile(BaseModel):
     irrigation: Optional[str] = Field(default=None, description="Irrigation type")
 
 
-class ForYouRequest(BaseModel):
-    """For You request model with field context."""
-    text: str = Field(..., description="Farmer's question")
-    session_id: str = Field(..., description="Unique session identifier")
-    language: Literal["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa"] = Field(
-        default="en",
-        description="Language code for the assistant response",
-    )
-    field_profile: FieldProfile = Field(..., description="Selected field profile")
-
-
 class ChatRequest(BaseModel):
     """Chat request model."""
     text: Optional[str] = Field(
@@ -62,12 +51,19 @@ class ChatRequest(BaseModel):
         }
 
 
+class ForYouRequest(ChatRequest):
+    """Chat request with the selected field profile."""
+
+    field_profile: FieldProfile = Field(..., description="Selected field profile")
+
+
 class ChatResponse(BaseModel):
     """Chat response model."""
     response: str = Field(
         ...,
         description="AI assistant's response",
     )
+    transcript: Optional[str] = Field(default=None, description="Transcribed audio, if provided")
     session_id: str = Field(
         ...,
         description="Session identifier",

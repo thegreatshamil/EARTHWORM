@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { User, Globe, Trash2, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -11,25 +11,29 @@ interface AccountPageProps {
   onPageChange: (page: Page) => void;
 }
 
-const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
-  const { logout } = useAuth();
-  const { t } = useLanguage();
-  const defaultName = t('farmerUser') || 'Farmer User';
-  const [displayName, setDisplayName] = useState(defaultName);
-  const [nameDraft, setNameDraft] = useState(defaultName);
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [hasCustomName, setHasCustomName] = useState(false);
-  const [profileImage, setProfileImage] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+const readProfileValue = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
 
-  useEffect(() => {
-    if (!hasCustomName) {
-      setDisplayName(defaultName);
-      if (!isEditingName) {
-        setNameDraft(defaultName);
-      }
-    }
-  }, [defaultName, hasCustomName, isEditingName]);
+const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
+  const { logout, user } = useAuth();
+  const { t } = useLanguage();
+  const profileKey = `earthworm-account:${user?.uid ?? 'dev'}`;
+  const nameKey = `${profileKey}:name`;
+  const avatarKey = `${profileKey}:avatar`;
+  const defaultName = t('farmerUser') || 'Farmer User';
+  const [customName, setCustomName] = useState(() => readProfileValue(nameKey));
+  const displayName = customName || defaultName;
+  const [nameDraft, setNameDraft] = useState(displayName);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [profileImage, setProfileImage] = useState(() => readProfileValue(avatarKey));
+  const [profileError, setProfileError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarRequestRef = useRef(0);
 
   const handleClearHistory = () => {
     if (confirm(t('clearChatConfirm') || 'Are you sure you want to clear all chat history?')) {
@@ -47,17 +51,38 @@ const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
     fileInputRef.current?.click();
   };
 
-  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
+    event.target.value = '';
+    if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setProfileImage(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    const requestId = ++avatarRequestRef.current;
+    const source = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      if (requestId !== avatarRequestRef.current) return;
+
+      const scale = Math.min(1, 384 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Image canvas unavailable');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const avatar = canvas.toDataURL('image/webp', 0.82);
+      localStorage.setItem(avatarKey, avatar);
+      setProfileImage(avatar);
+      setProfileError('');
+    } catch {
+      if (requestId === avatarRequestRef.current) {
+        setProfileError('Could not save the profile photo on this device.');
+      }
+    } finally {
+      URL.revokeObjectURL(source);
+    }
   };
 
   const startNameEdit = () => {
@@ -67,11 +92,14 @@ const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
 
   const commitNameEdit = () => {
     const trimmed = nameDraft.trim();
-    if (trimmed.length > 0) {
-      setDisplayName(trimmed);
-      setHasCustomName(true);
-    } else if (!hasCustomName) {
-      setDisplayName(defaultName);
+    if (trimmed && trimmed !== displayName) {
+      try {
+        localStorage.setItem(nameKey, trimmed);
+        setCustomName(trimmed);
+        setProfileError('');
+      } catch {
+        setProfileError('Could not save the display name on this device.');
+      }
     }
     setIsEditingName(false);
   };
@@ -125,6 +153,7 @@ const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
           >
             <button
               type="button"
+              aria-label="Change profile photo"
               onClick={handleAvatarClick}
               className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-[#f4d03f] to-[#d4ac0d] flex items-center justify-center shadow-lg shadow-[#f4d03f]/20 overflow-hidden"
             >
@@ -168,6 +197,7 @@ const AccountPage: React.FC<AccountPageProps> = ({ onPageChange }) => {
               </button>
             )}
             <p className="text-white/50">farmer@earthworm.ai</p>
+            {profileError && <p role="alert" className="mt-2 text-sm text-red-300">{profileError}</p>}
           </motion.div>
 
           {/* Settings Groups */}

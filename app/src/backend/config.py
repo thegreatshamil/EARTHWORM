@@ -2,7 +2,8 @@
 Configuration module for Earthworm backend.
 Loads settings from environment variables.
 """
-from pydantic_settings import BaseSettings
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
 import os
 
@@ -36,10 +37,12 @@ class Settings(BaseSettings):
         """Parse allowed origins from comma-separated string."""
         return [origin.strip() for origin in self.allowed_origins.split(",")]
     
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = False
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        secrets_dir="/etc/secrets" if Path("/etc/secrets").is_dir() else None,
+    )
 
 
 # Global settings instance

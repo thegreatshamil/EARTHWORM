@@ -3,6 +3,7 @@ Abstract base class and implementations for AI providers.
 This modular design allows easy swapping between different AI backends.
 """
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Optional, Literal
 from enum import Enum
 import base64
@@ -16,6 +17,12 @@ class AIProviderType(str, Enum):
     OPENAI = "openai"
     GEMINI = "gemini"
     MOCK = "mock"
+
+
+@dataclass(frozen=True)
+class ChatResult:
+    response: str
+    transcript: Optional[str] = None
 
 
 class AIProvider(ABC):
@@ -47,6 +54,17 @@ class AIProvider(ABC):
             The AI's response text
         """
         pass
+
+    async def chat_with_transcript(
+        self,
+        text: Optional[str],
+        image_base64: Optional[str],
+        audio_file: Optional[str],
+        session_id: str,
+        language: Literal["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa"],
+    ) -> ChatResult:
+        response = await self.chat(text, image_base64, audio_file, session_id, language)
+        return ChatResult(response=response)
     
     @abstractmethod
     async def health_check(self) -> bool:

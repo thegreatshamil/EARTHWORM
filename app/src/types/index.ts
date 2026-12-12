@@ -18,8 +18,8 @@ export interface ChatSession {
 export interface WeatherData {
   temperature: number;
   humidity: number;
-  condition: string;
-  location: string;
+  weatherCode: number;
+  isDay: boolean;
 }
 
 export interface FarmerProfile {
@@ -41,6 +41,7 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   response: string;
+  transcript?: string;
   session_id: string;
   timestamp: string;
 }

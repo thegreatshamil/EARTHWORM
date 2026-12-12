@@ -6,7 +6,7 @@ import httpx
 import json
 from typing import Optional, Literal
 from config import settings
-from .ai_provider import AIProvider
+from .ai_provider import AIProvider, ChatResult
 
 
 class N8NBridge(AIProvider):
@@ -38,6 +38,17 @@ class N8NBridge(AIProvider):
         session_id: str,
         language: Literal["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa"],
     ) -> str:
+        result = await self.chat_with_transcript(text, image_base64, audio_file, session_id, language)
+        return result.response
+
+    async def chat_with_transcript(
+        self,
+        text: Optional[str],
+        image_base64: Optional[str],
+        audio_file: Optional[str],
+        session_id: str,
+        language: Literal["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa"],
+    ) -> ChatResult:
         """
         Forward chat request to n8n webhook.
         
@@ -49,7 +60,7 @@ class N8NBridge(AIProvider):
             language: Language code
             
         Returns:
-            AI response from n8n
+            AI response and any audio transcription from n8n
             
         Raises:
             Exception: If n8n is unreachable or returns error
@@ -169,7 +180,6 @@ class N8NBridge(AIProvider):
                 
                 # Log response for debugging
                 logger.info(f"n8n response status: {response.status_code}")
-                logger.debug(f"n8n raw body: {response.text[:200]}...") # Log first 200 chars
                 if response.status_code != 200:
                     logger.error(f"n8n error: {response.text}")
                 
@@ -186,11 +196,11 @@ class N8NBridge(AIProvider):
                             
                         # n8n might return the response in different formats
                         if isinstance(data, str):
-                            return data
+                            return ChatResult(response=data)
                         elif isinstance(data, dict):
                             # Try common keys first, then fall back to any 'output' field,
                             # and finally to the raw JSON string.
-                            return (
+                            reply = (
                                 data.get("response")
                                 or data.get("assistant_reply")
                                 or data.get("message")
@@ -198,11 +208,16 @@ class N8NBridge(AIProvider):
                                 or data.get("output")
                                 or json.dumps(data)
                             )
+                            transcript = data.get("transcript")
+                            return ChatResult(
+                                response=reply,
+                                transcript=(transcript.strip() or None) if isinstance(transcript, str) else None,
+                            )
                         else:
-                            return str(data)
+                            return ChatResult(response=str(data))
                     except json.JSONDecodeError:
                         # If not JSON, return raw text
-                        return response.text
+                        return ChatResult(response=response.text)
                 else:
                     if response.status_code == 404:
                         raise Exception(

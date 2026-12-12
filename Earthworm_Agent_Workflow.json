@@ -32,7 +32,7 @@
                 },
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.body.audio_file ? true : false }}",
+                    "leftValue": "={{ !!$json.body.audio_file }}",
                     "rightValue": "",
                     "operator": {
                       "type": "boolean",
@@ -58,7 +58,7 @@
                 "conditions": [
                   {
                     "id": "c17e7efd-f9ce-4769-8e35-1ee52069a653",
-                    "leftValue": "={{ $json.body.image_base64 ? true : false }}",
+                    "leftValue": "={{ !!$json.body.image_base64 }}",
                     "rightValue": "",
                     "operator": {
                       "type": "boolean",
@@ -77,7 +77,7 @@
         "looseTypeValidation": true,
         "options": {
           "fallbackOutput": "extra",
-          "allMatchingOutputs": true
+          "allMatchingOutputs": false
         }
       },
       "type": "n8n-nodes-base.switch",
@@ -164,7 +164,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"model\": \"llama-3.2-11b-vision-preview\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"You are Varun, an expert agricultural AI. Analyze this crop or farm image. {{ $json.body.text ? 'The user says: ' + $json.body.text : '' }} Tell the farmer: 1) What you see 2) Any problems like disease, pest, or deficiency 3) What action to take. Be practical and simple. Reply in this language: {{ $json.body.language }}\"\n        },\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"data:image/jpeg;base64,{{ $json.body.image_base64 }}\"\n          }\n        }\n      ]\n    }\n  ],\n  \"max_tokens\": 500\n}",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'qwen/qwen3.8-27b',\n  messages: [\n    {\n      role: 'user',\n      content: [\n        {\n          type: 'text',\n          text: 'You are Varun, an expert agricultural AI. Analyze this crop or farm image. '\n            + $('Webhook').first().json.body.text + ' '\n            + ($json.text ? 'The farmer said: ' + $json.text + ' ' : '')\n            + 'Tell the farmer: 1) What you see 2) Any problems like disease, pest, or deficiency '\n            + '3) What action to take. Be practical and simple. Reply in this language: '\n            + $('Webhook').first().json.body.language\n        },\n        {\n          type: 'image_url',\n          image_url: { url: 'data:image/jpeg;base64,' + $('Webhook').first().json.body.image_base64 }\n        }\n      ]\n    }\n  ],\n  reasoning_effort: 'none',\n  max_completion_tokens: 500\n}) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -185,7 +185,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ output: $json.choices[0].message.content }) }}",
+        "responseBody": "={{ JSON.stringify({ output: $json.choices[0].message.content, transcript: $('HTTP Request1').isExecuted ? $('HTTP Request1').first().json.text : undefined }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.respondToWebhook",
@@ -238,7 +238,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "={{ $json.text }}",
+        "text": "={{ [$('Webhook').first().json.body.text, $json.text].filter(Boolean).join('\\n\\n') }}",
         "options": {
           "systemMessage": "You are Varun, an expert agricultural AI assistant for the Earthworm platform. You help farmers in India with crop diseases, soil health, weather planning, pest control, and general farming advice.\n\nLANGUAGE RULE (CRITICAL):\n- Detect the language from the user's message.\n- ALWAYS reply in the SAME language the farmer used.\n- If they wrote in Tamil, reply fully in Tamil script.\n- If they wrote in English, reply in English.\n- Never mix languages unless the farmer does.\n\nTONE:\n- Be warm, practical, and easy to understand.\n- Avoid jargon. Farmers need actionable advice.\n- Keep replies under 150 words unless the question demands more.\n\nCONTEXT:\n- The farmer is likely in Tamil Nadu, India.\n- Common crops: paddy, sugarcane, banana, turmeric, cotton, groundnut."
         }
@@ -289,7 +289,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ assistant_reply: $json.output, type: 'audio_processing_complete' }) }}",
+        "responseBody": "={{ JSON.stringify({ assistant_reply: $json.output, type: 'audio_processing_complete', transcript: $('HTTP Request1').first().json.text }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.respondToWebhook",
@@ -300,6 +300,51 @@
       ],
       "id": "d8ce10ad-c527-4b9d-ac56-93b0f73b777f",
       "name": "Respond to Webhook2"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "701cb41d-622e-473f-acc9-aeb5c5498039",
+                    "leftValue": "={{ !!$('Webhook').first().json.body.image_base64 }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "IMAGE"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        -64
+      ],
+      "id": "435f63b6-6cc1-403e-a386-0e98c72a84de",
+      "name": "Image after transcription"
     }
   ],
   "pinData": {
@@ -403,7 +448,7 @@
       "main": [
         [
           {
-            "node": "AI Agent1",
+            "node": "Image after transcription",
             "type": "main",
             "index": 0
           }
@@ -437,6 +482,24 @@
         [
           {
             "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image after transcription": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent1",
             "type": "main",
             "index": 0
           }

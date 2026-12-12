@@ -11,6 +11,8 @@ export interface ForYouFieldProfile {
 
 export interface ForYouRequestPayload {
     text: string;
+    image_base64?: string;
+    audio_file?: string;
     session_id: string;
     language: string;
     field_profile: ForYouFieldProfile;

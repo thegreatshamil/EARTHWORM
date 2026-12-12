@@ -222,6 +222,8 @@ const ForYouPage: React.FC<ForYouPageProps> = ({ onPageChange: _onPageChange }) 
 
                 const responseText = await forYouService.sendInsight({
                     text,
+                    image_base64: imageBase64,
+                    audio_file: audioFile,
                     session_id: forYouSessionIdRef.current,
                     language,
                     field_profile: {
@@ -253,7 +255,7 @@ const ForYouPage: React.FC<ForYouPageProps> = ({ onPageChange: _onPageChange }) 
                 setIsLoading(false);
             }
         },
-        [activeProfile, language, t]
+        [activeField, activeProfile, language, t]
     );
 
     const profileFields: Array<{

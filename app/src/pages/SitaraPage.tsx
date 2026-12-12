@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Clock, MessageSquare, Volume2, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import SunflowerField from '@/components/sunflower/SunflowerField';
-import type { Page } from '@/types';
+import type { ChatResponse, Page } from '@/types';
 
 interface SitaraPageProps {
     onPageChange: (page: Page) => void;
@@ -25,7 +25,20 @@ interface SitaraHistoryEntry {
     preview: string;
 }
 
-const SITARA_WEBHOOK_URL = 'http://localhost:5678/webhook/sitara';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+const SPEECH_LANG_MAP: Record<string, string> = {
+    en: 'en-IN',
+    hi: 'hi-IN',
+    ta: 'ta-IN',
+    te: 'te-IN',
+    kn: 'kn-IN',
+    ml: 'ml-IN',
+    bn: 'bn-IN',
+    mr: 'mr-IN',
+    gu: 'gu-IN',
+    pa: 'pa-IN',
+};
 
 const blobToBase64 = (blob: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -144,6 +157,11 @@ const SitaraPage: React.FC<SitaraPageProps> = ({ onPageChange: _onPageChange }) 
         return new Promise<Blob | null>(async (resolve) => {
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (!isPressingRef.current) {
+                    stream.getTracks().forEach(track => track.stop());
+                    resolve(null);
+                    return;
+                }
                 mediaStreamRef.current = stream;
                 const recorder = new MediaRecorder(stream);
                 mediaRecorderRef.current = recorder;
@@ -178,33 +196,26 @@ const SitaraPage: React.FC<SitaraPageProps> = ({ onPageChange: _onPageChange }) 
             : `sitara_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
         sessionStorage.setItem('sitara_session_id', sessionId);
 
-        const response = await fetch(SITARA_WEBHOOK_URL, {
+        const response = await fetch(`${API_BASE_URL}/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                audio: base64,
+                audio_file: base64,
                 session_id: sessionId,
                 language,
-                content_type: 'audio/webm',
             }),
         });
 
         if (!response.ok) {
-            throw new Error(`Webhook request failed (${response.status})`);
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Chat request failed (${response.status})`);
         }
 
-        const text = await response.text();
-        if (!text || text.trim() === '') {
-            throw new Error('Empty response from server');
-        }
-        let data;
-        try {
-            data = JSON.parse(text);
-        } catch (e) {
-            throw new Error('Invalid JSON response: ' + text.substring(0, 100));
-        }
-
-        return data;
+        const data: ChatResponse = await response.json();
+        return {
+            reply: data.response,
+            transcript: data.transcript,
+        };
     }, [language]);
 
     const playAudio = useCallback((base64Audio: string): Promise<void> => {
@@ -254,16 +265,31 @@ const SitaraPage: React.FC<SitaraPageProps> = ({ onPageChange: _onPageChange }) 
             } catch (error) {
                 console.error('Audio playback error:', error);
             }
+        } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            await new Promise<void>((resolve) => {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = SPEECH_LANG_MAP[language] || 'en-IN';
+                    utterance.rate = 0.95;
+                    utterance.onend = () => resolve();
+                    utterance.onerror = () => resolve();
+                    window.speechSynthesis.speak(utterance);
+                } catch {
+                    const estimatedDuration = Math.max(1800, text.split(' ').length * 160);
+                    setTimeout(resolve, estimatedDuration);
+                }
+            });
         } else {
             const estimatedDuration = Math.max(1800, text.split(' ').length * 160);
             await new Promise(resolve => setTimeout(resolve, estimatedDuration));
         }
 
         setStatus('idle');
-    }, [playAudio]);
+    }, [language, playAudio]);
 
     const handlePressStart = async () => {
-        if (status === 'speaking' || isPressingRef.current) return;
+        if (status !== 'idle' || isPressingRef.current) return;
 
         isPressingRef.current = true;
         setStatus('listening');
@@ -340,6 +366,7 @@ const SitaraPage: React.FC<SitaraPageProps> = ({ onPageChange: _onPageChange }) 
 
     useEffect(() => {
         return () => {
+            isPressingRef.current = false;
             cleanupMedia();
             if (wordIntervalRef.current) {
                 clearInterval(wordIntervalRef.current);

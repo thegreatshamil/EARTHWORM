@@ -110,7 +110,7 @@ async def health_check():
 
 
 # Main chat endpoint
-@app.post("/chat", response_model=ChatResponse)
+@app.post("/chat", response_model=ChatResponse, response_model_exclude_none=True)
 async def chat(request: ChatRequest):
     """
     Main chat endpoint that forwards requests to n8n webhook.
@@ -137,7 +137,7 @@ async def chat(request: ChatRequest):
         provider = AIProviderFactory.get_provider(AIProviderType.N8N)
         
         # Process the chat request
-        response_text = await provider.chat(
+        result = await provider.chat_with_transcript(
             text=request.text,
             image_base64=request.image_base64,
             audio_file=request.audio_file,
@@ -148,7 +148,8 @@ async def chat(request: ChatRequest):
         logger.info(f"Chat response sent - Session: {request.session_id}")
         
         return ChatResponse(
-            response=response_text,
+            response=result.response,
+            transcript=result.transcript,
             session_id=request.session_id,
         )
         
@@ -176,7 +177,7 @@ async def chat(request: ChatRequest):
             )
 
 
-@app.post("/for-you", response_model=ChatResponse)
+@app.post("/for-you", response_model=ChatResponse, response_model_exclude_none=True)
 async def for_you(request: ForYouRequest):
     """
     Personalized advisory endpoint that injects field context before forwarding to n8n.
@@ -203,6 +204,13 @@ async def for_you(request: ForYouRequest):
         soil_text = profile.soil_type if profile.soil_type else "Not specified"
         irrigation_text = profile.irrigation if profile.irrigation else "Not specified"
 
+        question = (request.text or "").strip()
+        if not question:
+            if request.audio_file:
+                question = "Answer the farmer's spoken question using the field context."
+            elif request.image_base64:
+                question = "Analyze the attached image using the field context."
+
         enriched_prompt = (
             "You are Varun, a sharp agricultural advisor. Answer like a knowledgeable friend - direct, practical, no fluff.\n\n"
             "Context (do NOT repeat or restate this in your answer):\n"
@@ -211,23 +219,24 @@ async def for_you(request: ForYouRequest):
             f"- Crops: {crops_text}\n"
             f"- Soil: {soil_text}\n"
             f"- Irrigation: {irrigation_text}\n\n"
-            f"Farmer's question: {request.text}\n\n"
+            f"Farmer's question: {question}\n\n"
             "Give a short, specific answer (3-5 sentences max unless detail is truly needed). "
             "No preamble, no restating the field info, no filler. Lead with the answer. "
             f"Respond ONLY in {language_name}."
         )
 
         provider = AIProviderFactory.get_provider(AIProviderType.N8N)
-        response_text = await provider.chat(
+        result = await provider.chat_with_transcript(
             text=enriched_prompt,
-            image_base64=None,
-            audio_file=None,
+            image_base64=request.image_base64,
+            audio_file=request.audio_file,
             session_id=request.session_id,
             language=request.language,
         )
 
         return ChatResponse(
-            response=response_text,
+            response=result.response,
+            transcript=result.transcript,
             session_id=request.session_id,
         )
     except Exception as e:
