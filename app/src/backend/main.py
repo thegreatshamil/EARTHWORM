@@ -88,6 +88,11 @@ async def global_exception_handler(request, exc):
 
 
 # Health check endpoint
+@app.get("/ready", include_in_schema=False)
+async def readiness():
+    return {"status": "ready"}
+
+
 @app.get("/", response_model=HealthResponse)
 @app.get("/health", response_model=HealthResponse)
 async def health_check():

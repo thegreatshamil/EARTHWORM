@@ -240,8 +240,9 @@ class N8NBridge(AIProvider):
             async with httpx.AsyncClient(timeout=5.0) as client:
                 # Try a simple GET request to check connectivity
                 # Note: n8n webhooks might not support GET, so this may need adjustment
-                response = await client.get(self.webhook_url)
-                return response.status_code < 500
+                headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+                response = await client.get(self.webhook_url, headers=headers)
+                return response.status_code < 400 or response.status_code in (404, 405)
         except:
             return False
     
