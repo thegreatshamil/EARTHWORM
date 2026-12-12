@@ -1,5 +1,5 @@
-import { spawn, spawnSync } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createDecipheriv, createHash, timingSafeEqual } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -30,35 +30,60 @@ const env = {
   EXECUTIONS_DATA_SAVE_ON_ERROR: 'none',
 };
 
-function run(args, capture = false) {
-  const result = spawnSync('n8n', args, {
-    env,
-    encoding: 'utf8',
-    stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+function run(args, capture = false, commandEnv = env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('n8n', args, {
+      env: commandEnv,
+      stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+    });
+    let stdout = '';
+    child.stdout?.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve(stdout);
+      else reject(new Error(`n8n ${args[0]} failed`));
+    });
   });
-  if (result.status !== 0) throw new Error(`n8n ${args[0]} failed`);
-  return result.stdout;
 }
 
-const existing = run(['list:workflow', '--onlyId'], true).split(/\r?\n/);
-if (!existing.includes(workflowId)) {
-  const dir = mkdtempSync(join(tmpdir(), 'earthworm-n8n-'));
-  try {
-    const path = join(dir, 'credentials.json');
-    writeFileSync(path, JSON.stringify(secret.credentials), { mode: 0o600 });
-    run(['import:credentials', `--input=${path}`]);
-    run(['import:workflow', `--input=${workflowPath}`]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+function credentialsForImport() {
+  if (!secret.sealedCredentials) return secret.credentials;
+  const { iv, tag, ciphertext } = secret.sealedCredentials;
+  const key = createHash('sha256').update(secret.encryptionKey).digest();
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  return JSON.parse(Buffer.concat([
+    decipher.update(Buffer.from(ciphertext, 'base64')),
+    decipher.final(),
+  ]).toString('utf8'));
+}
+
+async function start() {
+  const active = (await run(['list:workflow', '--active=true', '--onlyId'], true)).split(/\r?\n/);
+  const isActive = active.includes(workflowId);
+  const exists = isActive || (await run(['list:workflow', '--onlyId'], true)).split(/\r?\n/).includes(workflowId);
+
+  if (!exists || secret.reimportCredentials) {
+    const dir = mkdtempSync(join(tmpdir(), 'earthworm-n8n-'));
+    try {
+      const path = join(dir, 'credentials.json');
+      writeFileSync(path, JSON.stringify(credentialsForImport()), { mode: 0o600 });
+      await run(['import:credentials', `--input=${path}`], false, {
+        ...env,
+        N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION: 'false',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
-}
-const active = run(['list:workflow', '--active=true', '--onlyId'], true).split(/\r?\n/);
-if (!active.includes(workflowId)) run(['publish:workflow', `--id=${workflowId}`]);
+  if (!exists) await run(['import:workflow', `--input=${workflowPath}`]);
+  if (!isActive) await run(['publish:workflow', `--id=${workflowId}`]);
 
-const n8n = spawn('n8n', ['start'], { env, stdio: 'inherit' });
-n8n.on('exit', (code) => process.exit(code ?? 0));
-process.on('SIGTERM', () => n8n.kill('SIGTERM'));
-process.on('SIGINT', () => n8n.kill('SIGINT'));
+  const n8n = spawn('n8n', ['start'], { env, stdio: 'inherit' });
+  n8n.on('exit', (code) => process.exit(code ?? 0));
+  process.on('SIGTERM', () => n8n.kill('SIGTERM'));
+  process.on('SIGINT', () => n8n.kill('SIGINT'));
+}
 
 createServer((incoming, outgoing) => {
   const path = incoming.url;
@@ -91,3 +116,5 @@ createServer((incoming, outgoing) => {
   upstreamRequest.on('error', () => outgoing.writeHead(503).end());
   incoming.pipe(upstreamRequest);
 }).listen(Number(process.env.PORT || 10000), '0.0.0.0');
+
+await start();
